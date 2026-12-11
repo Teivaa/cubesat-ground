@@ -1,13 +1,19 @@
-import { parseTelemetryFrame, evaluatePassWindow } from "./telemetry.js";
-
-const history = [];
+import {
+  parseTelemetryFrame,
+  evaluatePassWindow,
+  countAlertFrames,
+  filterTelemetryFrames,
+} from "./telemetry.js";
 
 export function initApp(doc = document) {
+  const history = [];
   const form = doc.getElementById("telemetry-form");
   const input = doc.getElementById("telemetry-input");
   const elevationInput = doc.getElementById("elevation-input");
   const passStatus = doc.getElementById("pass-status");
   const feedback = doc.getElementById("feedback");
+  const alertCountEl = doc.getElementById("alert-count");
+  const filterAlertsInput = doc.getElementById("filter-alerts");
   const tbody = doc.getElementById("telemetry-rows");
 
   if (!form || !input || !tbody) return;
@@ -25,8 +31,36 @@ export function initApp(doc = document) {
     }
   };
 
+  const renderJournal = () => {
+    const alertCount = countAlertFrames(history);
+    if (alertCountEl) {
+      alertCountEl.textContent = `Trames en alerte : ${alertCount}`;
+      alertCountEl.dataset.alertCount = String(alertCount);
+      alertCountEl.className = alertCount > 0 ? "alert-count has-alerts" : "alert-count";
+    }
+
+    const alertsOnly = Boolean(filterAlertsInput?.checked);
+    const visibleFrames = filterTelemetryFrames(history, { alertsOnly });
+
+    tbody.innerHTML = visibleFrames
+      .map(
+        (item) => `
+        <tr${item.alert ? ' class="row-alert"' : ""}>
+          <td>${item.satId}</td>
+          <td>${item.version}</td>
+          <td>${Number.isNaN(item.battery) ? "N/A" : `${item.battery}%`}</td>
+          <td>${Number.isNaN(item.temp) ? "N/A" : `${item.temp}°C`}</td>
+          <td>${item.mode}</td>
+          <td>${item.alert ? "ALERTE" : "OK"}</td>
+        </tr>`
+      )
+      .join("");
+  };
+
   elevationInput?.addEventListener("input", updatePass);
+  filterAlertsInput?.addEventListener("change", renderJournal);
   updatePass();
+  renderJournal();
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -44,20 +78,7 @@ export function initApp(doc = document) {
       : `Trame ${parsed.version} archivée pour ${parsed.satId}`;
     feedback.className = parsed.alert ? "feedback alert" : "feedback ok";
 
-    tbody.innerHTML = history
-      .map(
-        (item) => `
-        <tr>
-          <td>${item.satId}</td>
-          <td>${item.version}</td>
-          <td>${Number.isNaN(item.battery) ? "N/A" : `${item.battery}%`}</td>
-          <td>${Number.isNaN(item.temp) ? "N/A" : `${item.temp}°C`}</td>
-          <td>${item.mode}</td>
-          <td>${item.alert ? "ALERTE" : "OK"}</td>
-        </tr>`
-      )
-      .join("");
-
+    renderJournal();
     input.value = "";
   });
 }

@@ -67,3 +67,28 @@ export function evaluatePassWindow(elevationDeg, minElevationDeg = 15) {
     minElevationDeg,
   };
 }
+
+function assertFramesArray(frames) {
+  if (!Array.isArray(frames)) {
+    throw new Error("Liste de trames invalide");
+  }
+}
+
+/**
+ * Compte le nombre de trames en alerte dans une liste de trames décodées.
+ */
+export function countAlertFrames(frames) {
+  assertFramesArray(frames);
+  return frames.filter((frame) => Boolean(frame?.alert)).length;
+}
+
+/**
+ * Retourne les trames du journal, filtrées sur les alertes si `alertsOnly` est actif.
+ */
+export function filterTelemetryFrames(frames, { alertsOnly = false } = {}) {
+  assertFramesArray(frames);
+  if (alertsOnly) {
+    return frames.filter((frame) => Boolean(frame?.alert));
+  }
+  return [...frames];
+}

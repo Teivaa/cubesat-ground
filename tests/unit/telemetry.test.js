@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseTelemetryFrame, evaluatePassWindow } from "../../src/telemetry.js";
+import {
+  parseTelemetryFrame,
+  evaluatePassWindow,
+  countAlertFrames,
+  filterTelemetryFrames,
+} from "../../src/telemetry.js";
 
 test("parse une trame v1 nominale", () => {
   const res = parseTelemetryFrame("SAT1|BAT:85|TEMP:21|MODE:NOMINAL");
@@ -44,4 +49,36 @@ test("évalue correctement la fenêtre de passage", () => {
 test("rejette une trame v1 tronquée sans champ TEMP", () => {
 const res = parseTelemetryFrame("SAT1|BAT:80|MODE:NOMINAL");
 assert.equal(res.valid, false);
+});
+
+test("compte les trames en alerte dans une liste", () => {
+  const frames = [
+    parseTelemetryFrame("SAT1|BAT:20|TEMP:45|MODE:NOMINAL"),
+    parseTelemetryFrame("SAT2|BAT:19|TEMP:25|MODE:SAFE"),
+    parseTelemetryFrame("V2|SAT3|BAT:75|TEMP:46|SOLAR:1|MODE:PAYLOAD"),
+  ];
+
+  assert.equal(countAlertFrames([]), 0);
+  assert.equal(countAlertFrames(frames), 2);
+});
+
+test("filtre uniquement les trames en alerte lorsque alertsOnly est actif", () => {
+  const nominal = parseTelemetryFrame("SAT1|BAT:80|TEMP:22|MODE:NOMINAL");
+  const lowBat = parseTelemetryFrame("SAT2|BAT:15|TEMP:22|MODE:SAFE");
+  const highTemp = parseTelemetryFrame("V2|SAT3|BAT:60|TEMP:50|SOLAR:0|MODE:SAFE");
+  const frames = [nominal, lowBat, highTemp];
+
+  const all = filterTelemetryFrames(frames);
+  assert.equal(all.length, 3);
+  assert.notEqual(all, frames);
+
+  const alerts = filterTelemetryFrames(frames, { alertsOnly: true });
+  assert.deepEqual(alerts, [lowBat, highTemp]);
+
+  assert.deepEqual(filterTelemetryFrames([nominal], { alertsOnly: true }), []);
+});
+
+test("lève une erreur si la liste de trames est invalide", () => {
+  assert.throws(() => countAlertFrames(null), { message: "Liste de trames invalide" });
+  assert.throws(() => filterTelemetryFrames("invalide"), { message: "Liste de trames invalide" });
 });
