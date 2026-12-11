@@ -1,0 +1,53 @@
+# Extrait réutilisable à intégrer dans .github/workflows/<ci>.yml
+# Remplacer <DEFAULT_BRANCH> (ex: main) et <TEST_JOB> (ex: test-and-verify).
+
+# 1) Étapes à ajouter dans le job de tests (<TEST_JOB>) :
+      - name: Exécuter les tests avec couverture
+        run: npm run test:coverage
+
+      - name: Générer le badge et le rapport de couverture
+        if: always()
+        run: |
+          if [ -f coverage/lcov.info ]; then
+            npm run coverage:badge
+          fi
+
+      - name: Publier le rapport et le badge de couverture en artefact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 7
+
+# 2) Job dédié à la publication sur la branche gh-pages :
+  publish-coverage:
+    needs: <TEST_JOB>
+    if: github.event_name == 'push' && github.ref == 'refs/heads/<DEFAULT_BRANCH>'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: "gh-pages-coverage"
+      cancel-in-progress: false
+    steps:
+      - name: Récupérer les sources
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Télécharger le rapport et le badge de couverture
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-report
+          path: coverage
+
+      - name: Publier le badge et le rapport sur la branche gh-pages
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: gh-pages
+          folder: coverage
+          clean: true
