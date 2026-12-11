@@ -13,12 +13,15 @@ description: >-
 Le workflow se déclenche sur `push` et `pull_request` vers `main` :
 1. Job `test-and-verify` (Ubuntu, Node.js `24`) :
    - `npm ci`
-   - `npm run test:unit`
+   - `npm run test:coverage` (tests unitaires + couverture LCOV dans `coverage/lcov.info`)
+   - `npm run coverage:badge` (génération du badge SVG `coverage/badges/coverage.svg` et du rapport `coverage/index.html`)
    - `npx playwright install --with-deps --only-shell chromium`
    - `npm run test:e2e`
-   - Upload de `playwright-report/` en cas d'échec.
+   - Upload des artefacts `coverage-report` et `playwright-report/` (en cas d'échec).
 2. Job `deploy-pages` (uniquement sur `push` vers `main` après succès de `test-and-verify`) :
    - Empaquette et déploie **uniquement** le répertoire `src/` sur GitHub Pages.
+3. Job `publish-coverage` (uniquement sur `push` vers `main` après succès de `test-and-verify`) :
+   - Publie `coverage/` (dont `badges/coverage.svg`) sur la branche `gh-pages` sans service tiers.
 
 ## Étapes de contrôle avant push / PR
 
